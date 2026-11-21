@@ -6,20 +6,19 @@ import matplotlib.pyplot as plt
 ###Physical characteristics:
 alpha = -0.25 #V^-1
 beta= 0.0196 #V^-2
-v_bias= 3#the bias voltage, changes the capacitor's operating point
+v_bias= 3#V the bias voltage, changes the capacitor's operating point
 N=200 #number of cells, in this case the first and last ones are the same
 V_peak= 1#V, the maximum value of our pulse
 V_max= 15#V, the maximum voltage allowed by the varactor
-a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
-b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
+
+###We use dimensionless quantities
+###Simulation characterisitics:
+###the dimensionless time is considered the number (or fraction) of capacitor time constants
+t_start=0.0
+t_end=20
+t_eval = np.linspace(t_start, t_end, 500) #times at which the solution is stored
 
 #For the first iteration, we consider the case where alpha<0 and beta >0
-#if beta <= 0 or alpha >= 0 :
-#    raise ValueError ('Beta must be positive and alpha must be negative')
-
-###Voltage limits defined for the operating intervals:
-V_minus = - (alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
-V_plus=  (-alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
 
 def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
     #For the first iteration, we consider the case where alpha<0 and beta >0
@@ -56,8 +55,26 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
 
     return int(intervals[0])
 
+#solve_ivp requires a function for the time derivatives of 2 arguments: time and the state vector
+#in order to avoid global variables, inside solve_ivp we will call a function that returns that time derivative function of 2 arguments
+#the function defines a, b and N for the time derivative function
+def make_time_derivatives (alpha, beta, v_bias, V_peak, N):
+    a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
+    b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
+
+    def time_derivatives(t, state_vector):
+        v=state_vector[:N]
+        i=state_vector[N:]
+
+        v_time_derivated = (np.roll(i,1)-i)/(1+2*a*v+3*b*v**2)
+        i_time_derivated = v - (np.roll(v,-1))
+
+        return np.concatenate((v_time_derivated, i_time_derivated))
+
+    return time_derivatives
+
 ###For the first iteration we will consider periodic boundary conditions
-###We use dimensionless quantities
+
 
 ###Initial state of the system:
 v0=np.zeros(N)
@@ -68,29 +85,13 @@ state_vector0=np.concatenate((v0,i0)) #vector that holds all v and i's at a cert
 if np.max(v0) != 1:
     V_peak = V_peak * np.max(v0)
 
-a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
-b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
 
 #using the initial check
 interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0)
 
 
 
-def time_derivatives (t,state_vector): #returns a vector that gives the time derivatives of the state_vector components at time t
-    v=state_vector[:N]
-    i=state_vector[N:]
-
-    v_time_derivated = (np.roll(i,1)-i)/(1+2*a*v+3*b*v**2)
-    i_time_derivated = v - (np.roll(v,-1))
-
-    return np.concatenate((v_time_derivated, i_time_derivated))
-
-###the dimensionless time is considered the number (or fraction) of capacitor time constants
-t_start=0.0
-t_end=20
-t_eval = np.linspace(t_start, t_end, 500) #times at which the solution is stored
-
-sol=solve_ivp (time_derivatives, (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8,
+sol=solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak, N), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8,
     atol=1e-10) # a convergence test is needed for determining the sufficient rtol and atol values
 
 n=np.arange (N)
