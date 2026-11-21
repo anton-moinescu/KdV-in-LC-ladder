@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 alpha = -0.25 #V^-1
 beta= 0.0196 #V^-2
 v_bias= 3#V the bias voltage, changes the capacitor's operating point
+#v_bias=0
 N=200 #number of cells, in this case the first and last ones are the same
 V_peak= 0.001#V, the maximum value of our pulse
 V_max= 15#V, the maximum voltage allowed by the varactor
@@ -82,8 +83,79 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
     n = np.arange(N)
     k = 2 * np.pi * m /N
     v0 = np.cos (k*n)
-    i0 = np.cos (k*(n+1))
+    i0 = np.cos (k*(n+1/2))
     return np.concatenate ((v0,i0))
+
+def solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vector0):
+    return solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak, N), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10)
+
+def plot_voltage_position_time(sol, N): #sol must be the return of a solve_ivp call
+
+    v_values = sol.y[:N, :]
+    #node and time coordinates
+    n = np.arange(N)
+    t = sol.t
+    #coordinate grids
+    t_grid, n_grid= np.meshgrid(t, n) # we must put them in this order to match the dimensions of v_values
+
+    # Create the figure and 3D axes
+    fig = plt.figure(figsize=(11, 7))
+    ax = fig.add_subplot(111, projection='3d')
+
+    # Plot the voltage surface
+    surface = ax.plot_surface(
+        n_grid,
+        t_grid,
+        v_values,
+        cmap='viridis',
+        edgecolor='none'
+    )
+
+    # Axis labels
+    ax.set_xlabel('Node index n')
+    ax.set_ylabel('Dimensionless time')
+    ax.set_zlabel('Dimensionless voltage')
+
+    ax.set_title('Voltage time evolution')
+
+    # Add a color bar
+    fig.colorbar(surface, ax=ax, label='Voltage')
+
+    plt.show()
+
+def plot_current_position_time(sol, N): #sol must be the return of a solve_ivp call
+
+    i_values = sol.y[N:, :]
+    #node and time coordinates
+    n = np.arange(N) + 0.5 # the currents are palced between nodes
+    t = sol.t
+    #coordinate grids
+    t_grid, n_grid= np.meshgrid(t, n) # we must put them in this order to match the dimensions of v_values
+
+    # Create the figure and 3D axes
+    fig = plt.figure(figsize=(11, 7))
+    ax = fig.add_subplot(111, projection='3d')
+
+    # Plot the voltage surface
+    surface = ax.plot_surface(
+        n_grid,
+        t_grid,
+        i_values,
+        cmap='viridis',
+        edgecolor='none'
+    )
+
+    # Axis labels
+    ax.set_xlabel('Node index n')
+    ax.set_ylabel('Dimensionless time')
+    ax.set_zlabel('Dimensionless current')
+
+    ax.set_title('Current time evolution')
+
+    # Add a color bar
+    fig.colorbar(surface, ax=ax, label='Current')
+
+    plt.show()
 
 
 
@@ -103,23 +175,32 @@ interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0)
 
 
 
-sol=solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak, N), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8,
-    atol=1e-10) # a convergence test is needed for determining the sufficient rtol and atol values
+#sol=solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak, N), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8,
+#    atol=1e-10) # a convergence test is needed for determining the sufficient rtol and atol values
+
+sol = solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vector0)
+
+###Checking if the integration was completed
+if not sol.success:
+    raise RuntimeError(sol.message)
 
 n=np.arange (N)
 v_values = sol.y[:N,:]
 
 #observing how the voltage of a the middle node changes in time
 
-plt.plot (t_eval, v_values[int (N/2),:])
-plt.xlabel("time")
-plt.ylabel(f"Adimensional voltage")
-plt.title (f"time evolution of the {int (N/2)}th node in the m = {m} sinusoidal mode")
-plt.grid()
-plt.show()
+#plt.plot (t_eval, v_values[int (N/2),:])
+#plt.xlabel("time")
+#plt.ylabel(f"Adimensional voltage")
+#plt.title (f"time evolution of the {int (N/2)}th node in the m = {m} sinusoidal mode")
+#plt.grid()
+#plt.show()
 #plt.plot (n, v_values[:,0])
 #plt.xlabel("Node index")
 #plt.ylabel("Dimensionless voltage")
 #plt.title("Voltage perturbation distribution at initial time")
 #plt.grid()
 #plt.show()
+
+voltage_plot = plot_voltage_position_time(sol, N)
+current_plot = plot_current_position_time(sol, N)
