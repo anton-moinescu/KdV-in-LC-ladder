@@ -3,23 +3,78 @@ from scipy.integrate import solve_ivp
 import matplotlib.pyplot as plt
 ###Defining the varactor diode characterisitcs as in the paper Soliton Waves in Lossy Nonlinear Transmission Lines[...] by Sekulic
 
+###Physical characteristics:
 alpha = -0.25 #V^-1
 beta= 0.0196 #V^-2
-V_max= 1#defined as the peak voltage
 v_bias= 3#the bias voltage, changes the capacitor's operating point
-a=(alpha + 3*beta*v_bias)* V_max/(1+2*alpha*v_bias+3*beta*v_bias**2)
-b=beta*V_max**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
+N=200 #number of cells, in this case the first and last ones are the same
+V_peak= 1#V, the maximum value of our pulse
+V_max= 15#V, the maximum voltage allowed by the varactor
+a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
+b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
 
-if (V_max>v_bias):
-    print ("The peak voltage is too high, it must be lower than the bias voltage")
+#For the first iteration, we consider the case where alpha<0 and beta >0
+#if beta <= 0 or alpha >= 0 :
+#    raise ValueError ('Beta must be positive and alpha must be negative')
+
+###Voltage limits defined for the operating intervals:
+V_minus = - (alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+V_plus=  (-alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+
+def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
+    #For the first iteration, we consider the case where alpha<0 and beta >0
+    if beta <= 0 or alpha >= 0 :
+        raise ValueError ('Beta must be positive and alpha must be negative')
+    #We use the convention that the varactor diode is reverse biased if the bias voltage is positive
+
+    if v_bias < 0:
+        raise ValueError ('The bias voltage v_bias must be positive in order to reverse bias the diode')
+
+    #Voltage limits defined for the operating intervals:
+    V_minus = - (alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+    V_plus=  (-alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+
+    #Reconstructing the dimensional voltage, in case we check for an all zero case
+    v= state_vector0[:N] * V_peak
+
+    #Valid intervals: for now we will use strict inequalities
+    lower_interval = ((v >= - v_bias) & (v < V_minus - v_bias))
+    upper_interval = ((v > V_plus - v_bias) & (v < V_max - v_bias))
+
+    #first checking if all values are in a valid interval
+    valid = lower_interval | upper_interval
+
+    if not np.all(valid):
+        invalid_nodes = np.where (~valid)[0]
+
+        raise ValueError(f'Invalid voltage at nodes: {invalid_nodes}')
+
+    #Once we know that all values are in a valid interval, we check if they are in the same interval:
+    intervals = np.where (lower_interval, 0, 1) #we return 0 for the lower interval, 1 for the upper interval
+    if not np.all(intervals == intervals[0]):
+        raise ValueError (f'Initial voltages belong to different (valid) capacitance intervals')
+
+    return int(intervals[0])
 
 ###For the first iteration we will consider periodic boundary conditions
 ###We use dimensionless quantities
 
-N=200 #number of cells, in this case the first and last ones are the same
+###Initial state of the system:
 v0=np.zeros(N)
 i0=np.zeros(N)
 state_vector0=np.concatenate((v0,i0)) #vector that holds all v and i's at a certain time
+
+#Making sure that the peak voltage is actually obtained:
+if np.max(v0) != 1:
+    V_peak = V_peak * np.max(v0)
+
+a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
+b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
+
+#using the initial check
+interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0)
+
+
 
 def time_derivatives (t,state_vector): #returns a vector that gives the time derivatives of the state_vector components at time t
     v=state_vector[:N]
