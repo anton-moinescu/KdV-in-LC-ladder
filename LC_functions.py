@@ -20,11 +20,14 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
     V_minus = - (alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
     V_plus=  (-alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
 
+    if len (state_vector0) % 2 != 0:
+        raise ValueError ("The state vector was not correctly genereated: it must have an even length")
+    N = len (state_vector0) / 2
     #Reconstructing the dimensional voltage, in case we check for an all zero case
     v= state_vector0[:N] * V_peak
 
     #Valid intervals: for now we will use strict inequalities
-    lower_interval = ((v >= - v_bias) & (v < V_minus - v_bias))
+    lower_interval = ((v >= - v_bias) & (v < min (V_minus, V_max) - v_bias))
     upper_interval = ((v > V_plus - v_bias) & (v < V_max - v_bias))
 
     #first checking if all values are in a valid interval
@@ -55,7 +58,7 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 
     if (interval == 0): #lower interval case
         lower_boundary = -v_bias
-        upper_boundary = V_minus - v_bias
+        upper_boundary = min (V_minus, V_max) - v_bias
 
     if (interval == 1): #upper interval case
         lower_boundary = V_plus - v_bias
@@ -63,7 +66,7 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 
 
     def interval_check_event (t, state_vector):
-
+        N = len (state_vector)/2
         v = state_vector [:N]
         ###Reconstructing the dimensional voltage signal:
         v = v * V_peak
@@ -97,11 +100,13 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 #solve_ivp requires a function for the time derivatives of 2 arguments: time and the state vector
 #in order to avoid global variables, inside solve_ivp we will call a function that returns that time derivative function of 2 arguments
 #the function defines a, b and N for the time derivative function
-def make_time_derivatives (alpha, beta, v_bias, V_peak, N):
+def make_time_derivatives (alpha, beta, v_bias, V_peak):
     a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
     b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
 
     def time_derivatives(t, state_vector):
+
+        N = len (state_vector)/2
         v=state_vector[:N]
         i=state_vector[N:]
 
@@ -119,6 +124,7 @@ def solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vect
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
     ### in the first versions, we request that the voltage is normalised, such that the maximum voltage corresponds to the peak voltage
     ### we also suppose that there is no bias voltage that we have not accounted for (and thus remained in the dimensionless voltage)
+    N = len (state_vector0)
     if (np.max (abs (state_vector0[:N]) ) == 0):
         V_peak = 0
     elif (np.max (abs (state_vector0[:N])) != 1):
