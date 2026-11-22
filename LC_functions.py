@@ -26,7 +26,7 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
 
     if len (state_vector0) % 2 != 0:
         raise ValueError ("The state vector was not correctly genereated: it must have an even length")
-    N = len (state_vector0) / 2
+    N =int (len (state_vector0) / 2)
     #Reconstructing the dimensional voltage, in case we check for an all zero case
     v= state_vector0[:N] * V_peak
 
@@ -110,7 +110,7 @@ def make_time_derivatives (alpha, beta, v_bias, V_peak):
 
     def time_derivatives(t, state_vector):
 
-        N = len (state_vector)/2
+        N = int (len (state_vector)/2)
         v=state_vector[:N]
         i=state_vector[N:]
 
@@ -128,7 +128,7 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
     ### in the first versions, we request that the voltage is normalised, such that the maximum voltage corresponds to the peak voltage
     ### we also suppose that there is no bias voltage that we have not accounted for (and thus remained in the dimensionless voltage)
-    N = len (state_vector0)
+    N = int (len (state_vector0))
     if (np.max (abs (state_vector0[:N]) ) == 0):
         V_peak = 0
     elif (np.max (abs (state_vector0[:N])) != 1):
@@ -178,8 +178,8 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
 
 #####
 ###Plotting functions
-def plot_voltage_position_time(sol, N): #sol must be the return of a solve_ivp call
-
+def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call\
+    N = int (sol.y.shape[0]/2)
     v_values = sol.y[:N, :]
     #node and time coordinates
     n = np.arange(N)
@@ -212,8 +212,8 @@ def plot_voltage_position_time(sol, N): #sol must be the return of a solve_ivp c
 
     plt.show()
 
-def plot_current_position_time(sol, N): #sol must be the return of a solve_ivp call
-
+def plot_current_position_time(sol): #sol must be the return of a solve_ivp call
+    N= int (sol.y.shape[0]/2)
     i_values = sol.y[N:, :]
     #node and time coordinates
     n = np.arange(N) + 0.5 # the currents are palced between nodes
