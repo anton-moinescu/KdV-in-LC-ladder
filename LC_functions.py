@@ -1,3 +1,7 @@
+import numpy as np
+from scipy.integrate import solve_ivp
+import matplotlib.pyplot as plt
+
 #####
 ###FUNCTIONS NECESSARY FOR GETTING THE SOLUTION
 ###THE INITIAL DISTRIBUTION IS CHECKED TO MAKE SURE C > 0 WHEN CALLING THE SOLUTION FUNCTION
@@ -118,7 +122,7 @@ def make_time_derivatives (alpha, beta, v_bias, V_peak):
     return time_derivatives
 
 
-def solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vector0, V_max):
+def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0, V_max):
     #Making sure that the peak voltage is actually obtained:
     if (V_peak < 0):
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
@@ -139,7 +143,7 @@ def solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vect
     #checking the C > 0 condition:
     initial_interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0) #must make a check that runs during the integration
 
-    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak, N), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10)
+    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10)
 
     if not sol.success:
         raise RuntimeError(sol.message)
