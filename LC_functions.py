@@ -9,6 +9,9 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
     if beta <= 0 or alpha >= 0 :
         raise ValueError ('Beta must be positive and alpha must be negative')
     #We use the convention that the varactor diode is reverse biased if the bias voltage is positive
+    #We also suppose that we have 2 voltage intervals, thus the discriminant must be larger than 0:
+    if (alpha**2 - 3*beta < 0) :
+        raise ValueError ('alpha**2 - 3*beta must be larger than 0')
 
     if v_bias < 0:
         raise ValueError ('The bias voltage v_bias must be positive in order to reverse bias the diode')
@@ -39,6 +42,58 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
 
     return int(intervals[0])
 
+
+### we need a function to check that we remained in the initial interval
+### instead of checking for the condition on each node, we search for the node that is closest to failing the condition and see if it does
+### the function gives solve_ivp a function that checks when the difference between that closest node and the limit is 0
+### an exception case must be made fot the case when v - v_bias = 0 (when the lower boundary of the lower interval is reached), when we are still in a physical state
+def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
+
+    ### the voltage boundaries are in dimensional quantities
+    V_minus = - (alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+    V_plus=  (-alpha + np.sqrt (alpha**2 - 3*beta)) / (3*beta)
+
+    if (interval == 0): #lower interval case
+        lower_boundary = -v_bias
+        upper_boundary = V_minus - v_bias
+
+    if (interval == 1): #upper interval case
+        lower_boundary = V_plus - v_bias
+        upper_boundary = V_max - v_bias
+
+
+    def interval_check_event (t, state_vector):
+
+        v = state_vector [:N]
+        ###Reconstructing the dimensional voltage signal:
+        v = v * V_peak
+
+        lower_distance = np.min (v) - lower_boundary
+        upper_distance = upper_boundary - np.max (v)
+
+        return (np.min (lower_distance, upper_distance))
+
+    interval_check_event.terminal = True ### stopping the integration if interval_check_event returns 0 or lower
+    interval_check_event.direction = -1 ### going from a positive distance to a negative distance
+
+    return interval_check_event
+
+### the adimensional voltage is obtained by substracting the bias and divinding by the peak voltage
+### we thus want the maximum value of our adimensional voltage to be 1
+### we consider that the given peak voltage is the true one, so we have to adjust the voltage such that it's maximum value is 1
+### we consider that there is no additional bias voltage that was not accounted for (to do later):
+#def voltage_adjusting (state_vector0, N):
+#    if (np.max (abs (state_vector0[:N])) != 0 ):
+#        if (np.max (abs (state_vector0[:N])) != 1):
+#            state_vector0 = state_vector0 /  np.max( abs(state_vector0[:N]))
+#    else:
+#        state_vector0[:N] = np.zeros (len (state_vector0[:N]))
+
+#    return state_vector0 ###DO WE NEED TO ADJUST THE CURRENT ALSO?s
+
+
+
+
 #solve_ivp requires a function for the time derivatives of 2 arguments: time and the state vector
 #in order to avoid global variables, inside solve_ivp we will call a function that returns that time derivative function of 2 arguments
 #the function defines a, b and N for the time derivative function
@@ -60,8 +115,21 @@ def make_time_derivatives (alpha, beta, v_bias, V_peak, N):
 
 def solution (alpha, beta, v_bias, V_peak, N, t_start, t_end, t_eval, state_vector0, V_max):
     #Making sure that the peak voltage is actually obtained:
-    if np.max(state_vector0[:N]) != 1:
-        V_peak = V_peak * np.max(v0)
+    if (V_peak < 0):
+        raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
+    ### in the first versions, we request that the voltage is normalised, such that the maximum voltage corresponds to the peak voltage
+    ### we also suppose that there is no bias voltage that we have not accounted for (and thus remained in the dimensionless voltage)
+    if (np.max (abs (state_vector0[:N]) ) == 0):
+        V_peak = 0
+    elif (np.max (abs (state_vector0[:N])) != 1):
+        raise ValueError ("The voltage must be normalised such that the maximum voltage is 1")
+
+#    if np.max(state_vector0[:N]) != 1:
+#        V_peak = V_peak * np.max(state_vector0[:N]) #we change the peak voltage to be the real peak
+#        if (np.max (state_vector0[:N]) != 0):
+#            state_vector0 = state_vector0 / np.max (state_vector[:N])
+#        else:
+#            state_vector0 = np.zeros (len (state))
     #checking the C > 0 condition:
     initial_interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0) #must make a check that runs during the integration
 
