@@ -14,7 +14,7 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
         raise ValueError ('Beta must be positive and alpha must be negative')
     #We use the convention that the varactor diode is reverse biased if the bias voltage is positive
     #We also suppose that we have 2 voltage intervals, thus the discriminant must be larger than 0:
-    if (alpha**2 - 3*beta < 0) :
+    if (alpha**2 - 3*beta <= 0) :
         raise ValueError ('alpha**2 - 3*beta must be larger than 0')
 
     if v_bias < 0:
@@ -70,7 +70,7 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 
 
     def interval_check_event (t, state_vector):
-        N = len (state_vector)/2
+        N = int (len (state_vector)/2) ### we are assuming periodic boundary conditions
         v = state_vector [:N]
         ###Reconstructing the dimensional voltage signal:
         v = v * V_peak
@@ -78,7 +78,7 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
         lower_distance = np.min (v) - lower_boundary
         upper_distance = upper_boundary - np.max (v)
 
-        return (np.min (lower_distance, upper_distance))
+        return min (lower_distance, upper_distance)
 
     interval_check_event.terminal = True ### stopping the integration if interval_check_event returns 0 or lower
     interval_check_event.direction = -1 ### going from a positive distance to a negative distance
@@ -128,7 +128,7 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
     ### in the first versions, we request that the voltage is normalised, such that the maximum voltage corresponds to the peak voltage
     ### we also suppose that there is no bias voltage that we have not accounted for (and thus remained in the dimensionless voltage)
-    N = int (len (state_vector0))
+    N = int (len (state_vector0)/2)
     if (np.max (abs (state_vector0[:N]) ) == 0):
         V_peak = 0
     elif (np.max (abs (state_vector0[:N])) != 1):
@@ -142,11 +142,15 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
 #            state_vector0 = np.zeros (len (state))
     #checking the C > 0 condition:
     initial_interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0) #must make a check that runs during the integration
-
-    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10)
+    interval_check_event = make_interval_check_event (alpha, beta, v_bias, V_peak, V_max, initial_interval)
+    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10, events = interval_check_event)
 
     if not sol.success:
         raise RuntimeError(sol.message)
+
+    if sol.status == 1: #in case the system reached the boundary of the initial interval
+        print("The positive capacitance limit was reached at:",
+            sol.t_events[0])
 
     return sol
 
@@ -216,7 +220,7 @@ def plot_current_position_time(sol): #sol must be the return of a solve_ivp call
     N= int (sol.y.shape[0]/2)
     i_values = sol.y[N:, :]
     #node and time coordinates
-    n = np.arange(N) + 0.5 # the currents are palced between nodes
+    n = np.arange(N) + 0.5 # the currents are placed between nodes
     t = sol.t
     #coordinate grids
     t_grid, n_grid= np.meshgrid(t, n) # we must put them in this order to match the dimensions of v_values
