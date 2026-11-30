@@ -26,7 +26,7 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
 
     if len (state_vector0) % 2 != 0:
         raise ValueError ("The state vector was not correctly genereated: it must have an even length")
-    N =int (len (state_vector0) / 2)
+    N =state_vector0.shape[0] // 2
     #Reconstructing the dimensional voltage, in case we check for an all zero case
     v= state_vector0[:N] * V_peak
 
@@ -70,7 +70,7 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 
 
     def interval_check_event (t, state_vector):
-        N = int (len (state_vector)/2) ### we are assuming periodic boundary conditions
+        N = state_vector.shape [0] //2 ### we are assuming periodic boundary conditions
         v = state_vector [:N]
         ###Reconstructing the dimensional voltage signal:
         v = v * V_peak
@@ -110,7 +110,7 @@ def make_time_derivatives (alpha, beta, v_bias, V_peak):
 
     def time_derivatives(t, state_vector):
 
-        N = int (len (state_vector)/2)
+        N=state_vector.shape[0]//2
         v=state_vector[:N]
         i=state_vector[N:]
 
@@ -128,7 +128,7 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
     ### in the first versions, we request that the voltage is normalised, such that the maximum voltage corresponds to the peak voltage
     ### we also suppose that there is no bias voltage that we have not accounted for (and thus remained in the dimensionless voltage)
-    N = int (len (state_vector0)/2)
+    N = state_vector0.shape[0] // 2
     if (np.max (abs (state_vector0[:N]) ) == 0):
         V_peak = 0
     elif (np.max (abs (state_vector0[:N])) != 1):
@@ -160,7 +160,7 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
 #we want a fft function that can analyse both the current and voltage distributions, either at one moment or multiple moments
 #we first define a function that checks just one spatial mode
 def single_mode_spatial_fft (values, m): #values must be a vector of the form of sol[:N,]: N values for voltage / current, at different times
-    N = len (values)
+    N = values.shape[0]
 
     if not isinstance(m, (int, np.integer)) or isinstance(m, (bool, np.bool_)):
         raise ValueError("m must be an integer")
@@ -176,7 +176,7 @@ def single_mode_spatial_fft (values, m): #values must be a vector of the form of
 
 # we want now a function that checks for all modes, and returns the coefficients
 def complete_spatial_fft (values): #values must be a vector of the form of sol[:N,]: N values for voltage / current, at different times
-    N = len (values)
+    N = values.shape[0]
     fft_components = np.fft.fft(values, axis=0)/N
     comp_amplitudes = np.abs (fft_components)
 
@@ -195,7 +195,7 @@ def complete_spatial_fft (values): #values must be a vector of the form of sol[:
 
 #####
 ###Initial distribution functions
-###Sinusoidal wave, equilibrium solution for the linear approximation
+###Sinusoidal right moving wave, equilibrium solution for the linear approximation
 def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 0< m < N/2
     if not (0<m<N/2) or type(m) is not int:
         raise ValueError ('m must be an integer between 0 and N/2, excluding the limits')
@@ -226,7 +226,7 @@ def complete_spatial_fft_graph (values, sol):
     components, amplitudes, phases = complete_spatial_fft (values)
     t=sol.t
 
-    N= len (values)
+    N= values.shape[0]
     coefficient_index = np.arange (0, N)
 
     t_grid, coefficient_index_grid = np.meshgrid (t, coefficient_index)
@@ -256,7 +256,7 @@ def complete_spatial_fft_graph (values, sol):
 
 
 def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call\
-    N = int (sol.y.shape[0]/2)
+    N = sol.y.shape[0]//2
     v_values = sol.y[:N, :]
     #node and time coordinates
     n = np.arange(N)
@@ -290,7 +290,7 @@ def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call
     plt.show()
 
 def plot_current_position_time(sol): #sol must be the return of a solve_ivp call
-    N= int (sol.y.shape[0]/2)
+    N= sol.y.shape[0]//2
     i_values = sol.y[N:, :]
     #node and time coordinates
     n = np.arange(N) + 0.5 # the currents are placed between nodes
