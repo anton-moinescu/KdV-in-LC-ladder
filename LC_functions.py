@@ -156,6 +156,41 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
 
 #####
 
+#FOURIER FUNCTIONS
+#we want a fft function that can analyse both the current and voltage distributions, either at one moment or multiple moments
+#we first define a function that checks just one spatial mode
+def single_mode_spatial_fft (values, m): #values must be a vector of the form of sol[:N,]: N values for voltage / current, at different times
+    N = len (values)
+
+    if not isinstance(m, (int, np.integer)) or isinstance(m, (bool, np.bool_)):
+        raise ValueError("m must be an integer")
+
+    if not (0 <= m <= N):
+        raise ValueError("m must be between 0 and N-1, including the limits")
+
+    values_fourier = np.fft.fft (values, axis = 0) / N
+    mode = values_fourier[m]
+
+    return mode
+
+
+# we want now a function that checks for all modes, and returns the coefficients
+def complete_spatial_fft (values): #values must be a vector of the form of sol[:N,]: N values for voltage / current, at different times
+    N = len (values)
+    fft_components = np.fft.fft(values, axis=0)/N
+    comp_amplitudes = np.abs (fft_components)
+
+    if values.ndim == 1:
+        comp_phases = np.angle (fft_components)
+    if values.ndim == 2:
+        comp_phases = np.unwrap (np.angle(fft_components), axis = 1) #unwrap lets the phase grow with time without angle-like periodicity
+    return fft_components, comp_amplitudes, comp_phases
+
+
+
+
+
+
 
 
 #####
@@ -181,7 +216,45 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
 
 
 #####
+
+
+
 ###Plotting functions
+
+def complete_spatial_fft_graph (values, sol):
+
+    components, amplitudes, phases = complete_spatial_fft (values)
+    t=sol.t
+
+    N= len (values)
+    coefficient_index = np.arange (0, N)
+
+    t_grid, coefficient_index_grid = np.meshgrid (t, coefficient_index)
+
+    fig = plt.figure(figsize=(11, 7))
+    ax = fig.add_subplot(111, projection='3d')
+
+    surface = ax.plot_surface(
+        coefficient_index_grid,
+        t_grid,
+        amplitudes,
+        cmap='viridis',
+        edgecolor='none'
+    )
+
+    # Axis labels
+    ax.set_xlabel('Fourier coefficient index')
+    ax.set_ylabel('Dimensionless time')
+    ax.set_zlabel('Coefficient amplitude')
+
+    ax.set_title('Spatial Fourier time evolution')
+
+    # Add a color bar
+    fig.colorbar(surface, ax=ax, label='Amplitude')
+
+    plt.show()
+
+
 def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call\
     N = int (sol.y.shape[0]/2)
     v_values = sol.y[:N, :]
