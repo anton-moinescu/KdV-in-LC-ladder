@@ -197,8 +197,13 @@ def complete_spatial_fft (values): #values must be a vector of the form of sol[:
 ###Initial distribution functions
 ###Sinusoidal right moving wave, equilibrium solution for the linear approximation
 def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 0< m < N/2
-    if not (0<m<N/2) or type(m) is not int:
-        raise ValueError ('m must be an integer between 0 and N/2, excluding the limits')
+#    if not (0<m<N/2) or type(m) is not int:
+#        raise ValueError ('m must be an integer between 0 and N/2, excluding the limits')
+    if not isinstance(m, (int, np.integer)) or isinstance(m, (bool, np.bool_)):
+        raise ValueError("m must be an integer")
+
+    if not (0 < m < N/2):
+        raise ValueError("m must be between 0 and N/2, excluding the limits")
     v0 = np.zeros(N)
     i0 = np.zeros(N)
     n = np.arange(N)
