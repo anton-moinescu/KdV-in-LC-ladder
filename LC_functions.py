@@ -255,19 +255,6 @@ def complete_spatial_fft_graph (values, sol, rel_limit):
     amplitudes_plot = np.fft.fftshift(amplitudes, axes=0) #we must also change the orders of the amplitude array
 
 
-    t_grid, k_index_grid = np.meshgrid (t, k_plot)
-
-    fig = plt.figure(figsize=(11, 7))
-    ax = fig.add_subplot(111, projection='3d')
-
-    surface = ax.plot_surface(
-        k_index_grid,
-        t_grid,
-        amplitudes_plot,
-        cmap='viridis',
-        edgecolor='none'
-    )
-
     #modifying the k axis in order to include only the relevant modes
     relevant_modes = k_amplitude_selection (amplitudes_plot, rel_limit)
     relevant_k = k_plot [relevant_modes]
@@ -278,6 +265,26 @@ def complete_spatial_fft_graph (values, sol, rel_limit):
     #making sure that the new k axis doesn't exceed the previous k values, and that it includes some space around the selected k interval
     #as well as making sure that if the relevant_k interval is too narrow, we make it larger
     abs_k_limit = min (k_max_allowed, max (1.2 * np.max (abs(relevant_k)), 0.75 * k_spacing ))
+
+    #extracting the k interval we want to plot
+    selected_modes = np.abs (k_plot) <= abs_k_limit
+    selected_k = k_plot [selected_modes]
+    selected_amplitudes = amplitudes_plot [selected_modes,:]
+
+    t_grid, k_index_grid = np.meshgrid (t, selected_k)
+
+    fig = plt.figure(figsize=(11, 7))
+    ax = fig.add_subplot(111, projection='3d')
+
+    surface = ax.plot_surface(
+        k_index_grid,
+        t_grid,
+        selected_amplitudes,
+        cmap='viridis',
+        edgecolor='none',
+        rstride=1, #disabling the downsampling
+        cstride=1
+    )
     ax.set_xlim(-abs_k_limit, abs_k_limit)
 
     # Axis labels
