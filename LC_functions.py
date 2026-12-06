@@ -184,7 +184,11 @@ def complete_spatial_fft (values): #values must be a vector of the form of sol[:
         comp_phases = np.angle (fft_components)
     if values.ndim == 2:
         comp_phases = np.unwrap (np.angle(fft_components), axis = 1) #unwrap lets the phase grow with time without angle-like periodicity
-    return fft_components, comp_amplitudes, comp_phases
+
+    k_values = 2*np.pi*np.fft.fftfreq(N, d=1) #we will use wavenumbers k to graph the fourier transform
+
+
+    return fft_components, comp_amplitudes, comp_phases, k_values
 
 
 
@@ -221,34 +225,63 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
 
 
 #####
+#especially when plotting, we want to focus on the region of k space that contains k values above a certain relative limit
+def k_amplitude_selection (amplitudes, rel_limit):
+
+    if amplitudes.ndim != 2:
+        raise ValueError("amplitudes must be a 2D array of the form (modes, times)")
+
+    if not (0 <= rel_limit < 1):
+        raise ValueError("rel_limit must be in the [0,1) interval")
+
+    individual_max_amplitudes = np.max (amplitudes, axis=1) #for each k value, we search the maximum value of the amplitude in time
+    max_amplitude = np.max (individual_max_amplitudes) #the maximum amplitude of the k values, use to determine the absolute limit under which we ignore the amplitudes
+    relevant_modes =  individual_max_amplitudes > rel_limit * max_amplitude
+    return relevant_modes
 
 
 
 ###Plotting functions
 
-def complete_spatial_fft_graph (values, sol):
+def complete_spatial_fft_graph (values, sol, rel_limit):
 
-    components, amplitudes, phases = complete_spatial_fft (values)
+    components, amplitudes, phases, k_vals = complete_spatial_fft (values)
     t=sol.t
 
     N= values.shape[0]
     coefficient_index = np.arange (0, N)
 
-    t_grid, coefficient_index_grid = np.meshgrid (t, coefficient_index)
+    k_plot = np.fft.fftshift(k_vals) #k_vals are returned in the order of the index, we want them centered around 0
+    amplitudes_plot = np.fft.fftshift(amplitudes, axes=0) #we must also change the orders of the amplitude array
+
+
+    t_grid, k_index_grid = np.meshgrid (t, k_plot)
 
     fig = plt.figure(figsize=(11, 7))
     ax = fig.add_subplot(111, projection='3d')
 
     surface = ax.plot_surface(
-        coefficient_index_grid,
+        k_index_grid,
         t_grid,
-        amplitudes,
+        amplitudes_plot,
         cmap='viridis',
         edgecolor='none'
     )
 
+    #modifying the k axis in order to include only the relevant modes
+    relevant_modes = k_amplitude_selection (amplitudes_plot, rel_limit)
+    relevant_k = k_plot [relevant_modes]
+
+    #determining the limits on the k axis
+    k_max_allowed = np.max ( np.abs (k_plot))
+    k_spacing = 2 * np.pi / N # interval between 2 consecutive k values
+    #making sure that the new k axis doesn't exceed the previous k values, and that it includes some space around the selected k interval
+    #as well as making sure that if the relevant_k interval is too narrow, we make it larger
+    abs_k_limit = min (k_max_allowed, max (1.2 * np.max (abs(relevant_k)), 0.75 * k_spacing ))
+    ax.set_xlim(-abs_k_limit, abs_k_limit)
+
     # Axis labels
-    ax.set_xlabel('Fourier coefficient index')
+    ax.set_xlabel('Wavenumber k')
     ax.set_ylabel('Dimensionless time')
     ax.set_zlabel('Coefficient amplitude')
 
