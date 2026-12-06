@@ -42,4 +42,4 @@ plt.ylabel (f"value of the m={m} mode")
 plt.show()
 
 #testing the full fft and graphing LC_functions
-voltage_spatial_fft_graph = LC.complete_spatial_fft_graph (sol.y[:N,:], sol)
+voltage_spatial_fft_graph = LC.complete_spatial_fft_graph (sol.y[:N,:], sol, 1e-3)
