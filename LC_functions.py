@@ -294,12 +294,61 @@ def complete_spatial_fft_surface_graph (values, sol, rel_limit):
     ax.set_title('Spatial Fourier time evolution')
 
     # Add a color bar
-    fig.colorbar(surface, ax=ax, label='Amplitude')
+    fig.colorbar(surface, ax=ax, label='Fourier Coefficient Amplitude')
+
+    plt.show()
+
+#a better plot than the 3D graphs is a heatmap for the spatial fft
+def complete_spatial_fft_heatmap (values, sol, rel_limit):
+    components, amplitudes, phases, k_vals = complete_spatial_fft (values)
+    t=sol.t
+
+    N= values.shape[0]
+    coefficient_index = np.arange (0, N)
+
+    k_plot = np.fft.fftshift(k_vals) #k_vals are returned in the order of the index, we want them centered around 0
+    amplitudes_plot = np.fft.fftshift(amplitudes, axes=0) #we must also change the orders of the amplitude array
+
+
+    #modifying the k axis in order to include only the relevant modes
+    relevant_modes = k_amplitude_selection (amplitudes_plot, rel_limit)
+    relevant_k = k_plot [relevant_modes]
+
+    #determining the limits on the k axis
+    k_max_allowed = np.max ( np.abs (k_plot))
+    k_spacing = 2 * np.pi / N # interval between 2 consecutive k values
+    #making sure that the new k axis doesn't exceed the previous k values, and that it includes some space around the selected k interval
+    #as well as making sure that if the relevant_k interval is too narrow, we make it larger
+    abs_k_limit = min (k_max_allowed, max (1.2 * np.max (abs(relevant_k)), 0.75 * k_spacing ))
+
+    #extracting the k interval we want to plot
+    selected_modes = np.abs (k_plot) <= abs_k_limit
+    selected_k = k_plot [selected_modes]
+    selected_amplitudes = amplitudes_plot [selected_modes,:]
+
+    fig, ax = plt.subplots(figsize=(11, 7))
+
+    mesh = ax.pcolormesh(
+        selected_k,
+        t,
+        selected_amplitudes.T, #we take the transpose to keep k on x and t on y
+        shading='nearest',
+        cmap='viridis'
+    )
+
+    # Labels
+    ax.set_ylabel('Dimensionless time')
+    ax.set_xlabel('Wave number k')
+    ax.set_title('Spatial Fourier amplitude evolution')
+
+    # Color bar
+    fig.colorbar(mesh, ax=ax, label='Fourier Coefficient Amplitude')
 
     plt.show()
 
 
-#The surface graph function doesn't ilustrate the discrete nature of Fourier components
+
+#The surface graph function doesn't ilustrate the discrete nature of Fourier components, so we need a bar plot instead
 def complete_spatial_fft_bar_graph (values, sol, rel_limit):
     components, amplitudes, phases, k_vals = complete_spatial_fft (values)
     t=sol.t
@@ -362,7 +411,7 @@ def complete_spatial_fft_bar_graph (values, sol, rel_limit):
     ax.set_title('Spatial Fourier time evolution')
 
     # Add a color bar
-    fig.colorbar(surface, ax=ax, label='Amplitude')
+    fig.colorbar(surface, ax=ax, label='Fourier Coefficient Amplitude')
 
     plt.show()
 
