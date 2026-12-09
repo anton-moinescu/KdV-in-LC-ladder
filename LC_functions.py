@@ -192,6 +192,19 @@ def complete_spatial_fft (values): #values must be a vector of the form of sol[:
 
 
 
+#especially when plotting, we want to focus on the region of k space that contains k values above a certain relative limit
+def k_amplitude_selection (amplitudes, rel_limit):
+
+    if amplitudes.ndim != 2:
+        raise ValueError("amplitudes must be a 2D array of the form (modes, times)")
+
+    if not (0 <= rel_limit < 1):
+        raise ValueError("rel_limit must be in the [0,1) interval")
+
+    individual_max_amplitudes = np.max (amplitudes, axis=1) #for each k value, we search the maximum value of the amplitude in time
+    max_amplitude = np.max (individual_max_amplitudes) #the maximum amplitude of the k values, use to determine the absolute limit under which we ignore the amplitudes
+    relevant_modes =  individual_max_amplitudes > rel_limit * max_amplitude
+    return relevant_modes
 
 
 
@@ -199,6 +212,7 @@ def complete_spatial_fft (values): #values must be a vector of the form of sol[:
 
 #####
 ###Initial distribution functions
+
 ###Sinusoidal right moving wave, equilibrium solution for the linear approximation
 def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 0< m < N/2
 #    if not (0<m<N/2) or type(m) is not int:
@@ -225,25 +239,10 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
 
 
 #####
-#especially when plotting, we want to focus on the region of k space that contains k values above a certain relative limit
-def k_amplitude_selection (amplitudes, rel_limit):
-
-    if amplitudes.ndim != 2:
-        raise ValueError("amplitudes must be a 2D array of the form (modes, times)")
-
-    if not (0 <= rel_limit < 1):
-        raise ValueError("rel_limit must be in the [0,1) interval")
-
-    individual_max_amplitudes = np.max (amplitudes, axis=1) #for each k value, we search the maximum value of the amplitude in time
-    max_amplitude = np.max (individual_max_amplitudes) #the maximum amplitude of the k values, use to determine the absolute limit under which we ignore the amplitudes
-    relevant_modes =  individual_max_amplitudes > rel_limit * max_amplitude
-    return relevant_modes
-
 
 
 ###Plotting functions
-
-def complete_spatial_fft_graph (values, sol, rel_limit):
+def complete_spatial_fft_surface_graph (values, sol, rel_limit):
 
     components, amplitudes, phases, k_vals = complete_spatial_fft (values)
     t=sol.t
@@ -271,13 +270,13 @@ def complete_spatial_fft_graph (values, sol, rel_limit):
     selected_k = k_plot [selected_modes]
     selected_amplitudes = amplitudes_plot [selected_modes,:]
 
-    t_grid, k_index_grid = np.meshgrid (t, selected_k)
+    t_grid, k_grid = np.meshgrid (t, selected_k)
 
     fig = plt.figure(figsize=(11, 7))
     ax = fig.add_subplot(111, projection='3d')
 
     surface = ax.plot_surface(
-        k_index_grid,
+        k_grid,
         t_grid,
         selected_amplitudes,
         cmap='viridis',
@@ -298,6 +297,77 @@ def complete_spatial_fft_graph (values, sol, rel_limit):
     fig.colorbar(surface, ax=ax, label='Amplitude')
 
     plt.show()
+
+
+#The surface graph function doesn't ilustrate the discrete nature of Fourier components
+def complete_spatial_fft_bar_graph (values, sol, rel_limit):
+    components, amplitudes, phases, k_vals = complete_spatial_fft (values)
+    t=sol.t
+
+    N= values.shape[0]
+    coefficient_index = np.arange (0, N)
+
+    k_plot = np.fft.fftshift(k_vals) #k_vals are returned in the order of the index, we want them centered around 0
+    amplitudes_plot = np.fft.fftshift(amplitudes, axes=0) #we must also change the orders of the amplitude array
+
+
+    #modifying the k axis in order to include only the relevant modes
+    relevant_modes = k_amplitude_selection (amplitudes_plot, rel_limit)
+    relevant_k = k_plot [relevant_modes]
+
+    #determining the limits on the k axis
+    k_max_allowed = np.max ( np.abs (k_plot))
+    k_spacing = 2 * np.pi / N # interval between 2 consecutive k values
+    #making sure that the new k axis doesn't exceed the previous k values, and that it includes some space around the selected k interval
+    #as well as making sure that if the relevant_k interval is too narrow, we make it larger
+    abs_k_limit = min (k_max_allowed, max (1.2 * np.max (abs(relevant_k)), 0.75 * k_spacing ))
+
+    #extracting the k interval we want to plot
+    selected_modes = np.abs (k_plot) <= abs_k_limit
+    selected_k = k_plot [selected_modes]
+    selected_amplitudes = amplitudes_plot [selected_modes,:]
+
+    t_grid, k_grid = np.meshgrid (t, selected_k)
+
+    #we are plotting a bar graph, we need to make sure the bars do not overlap
+    #width of each bar
+    dk = 2*np.pi/N #interval between 2 k values
+    dt = np.min(np.diff(t)) #smallest time interval
+
+    #we want a small separation between each bar, in order to evidentiate the discrete nature of the fft
+    bar_width_k = 0.2*dk
+    bar_width_t = 0.8*dt
+
+    fig = plt.figure(figsize=(11, 7))
+    ax = fig.add_subplot(111, projection='3d')
+
+    surface = ax.bar3d(
+    (k_grid - bar_width_k/2).ravel(),
+    (t_grid - bar_width_t/2).ravel(),
+    np.zeros_like(selected_amplitudes).ravel(),
+    bar_width_k,
+    bar_width_t,
+    selected_amplitudes.ravel(),
+    shade=True
+    )
+
+
+    ax.set_xlim(-abs_k_limit, abs_k_limit)
+
+    # Axis labels
+    ax.set_xlabel('Wavenumber k')
+    ax.set_ylabel('Dimensionless time')
+    ax.set_zlabel('Coefficient amplitude')
+
+    ax.set_title('Spatial Fourier time evolution')
+
+    # Add a color bar
+    fig.colorbar(surface, ax=ax, label='Amplitude')
+
+    plt.show()
+
+
+
 
 
 def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call\
@@ -333,6 +403,9 @@ def plot_voltage_position_time(sol): #sol must be the return of a solve_ivp call
     fig.colorbar(surface, ax=ax, label='Voltage')
 
     plt.show()
+
+
+
 
 def plot_current_position_time(sol): #sol must be the return of a solve_ivp call
     N= sol.y.shape[0]//2
