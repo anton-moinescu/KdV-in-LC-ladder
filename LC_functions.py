@@ -50,6 +50,7 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
     return int(intervals[0])
 
 
+
 ### we need a function to check that we remained in the initial interval
 ### instead of checking for the condition on each node, we search for the node that is closest to failing the condition and see if it does
 ### the function gives solve_ivp a function that checks when the difference between that closest node and the limit is 0
@@ -97,6 +98,26 @@ def make_interval_check_event (alpha, beta, v_bias, V_peak, V_max ,interval):
 #        state_vector0[:N] = np.zeros (len (state_vector0[:N]))
 
 #    return state_vector0 ###DO WE NEED TO ADJUST THE CURRENT ALSO?s
+
+
+def total_energy (alpha, beta, v_bias, V_peak, state_vector): #in dimensionless units, state_vector can be stationary (at 1 moment) or time dependent (meaning the time evolution)
+    a=(alpha + 3*beta*v_bias)* V_peak/(1+2*alpha*v_bias+3*beta*v_bias**2)
+    b=beta*V_peak**2/(1+2*alpha*v_bias+3*beta*v_bias**2)
+
+    N = state_vector.shape [0] //2
+
+    v = state_vector [:N]
+    i = state_vector [N:]
+
+    energy = np.sum (v**2 /2 + 2 * a * v**3 / 3 + 3* b * v**4 / 4 + i**2 / 2, axis = 0)
+
+    if energy[0] != 0:
+        relative_error = (energy - energy[0]) / abs(energy[0])
+    else:
+        relative_error = energy - energy[0]
+
+    return energy , relative_error
+
 
 
 
@@ -242,6 +263,40 @@ def sinusoidal_state_lin_approx (m, N): #m is the integer from which k results, 
 
 
 ###Plotting functions
+
+#function for graphing the system's energy and energy relative deviation time evolution
+def energy_plots (alpha, beta, v_bias, V_peak, sol):
+
+    N = sol.y.shape [0]//2
+    t = sol.t
+
+    energy, relative_error = total_energy (alpha, beta, v_bias, V_peak, sol.y)
+
+    fig, axes = plt.subplots(2, 1, figsize=(10, 8))
+
+    #Energy plot
+    axes[0].plot(t, energy)
+    axes[0].set_xlabel("Dimensionless time")
+    axes[0].set_ylabel("Dimensionless energy")
+    axes[0].set_title("Energy evolution")
+    axes[0].grid(True)
+
+    # Relative energy error plot
+    axes[1].plot(t, relative_error)
+    axes[1].set_xlabel("Dimensionless time")
+    axes[1].set_ylabel("Relative energy deviation")
+    axes[1].set_title("Energy conservation error")
+    axes[1].grid(True)
+
+    plt.tight_layout()
+    plt.show()
+
+    return max (relative_error)
+
+
+
+
+
 def complete_spatial_fft_surface_graph (values, sol, rel_limit):
 
     components, amplitudes, phases, k_vals = complete_spatial_fft (values)
