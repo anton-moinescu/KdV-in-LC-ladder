@@ -42,4 +42,10 @@ plt.ylabel (f"value of the m={m} mode")
 plt.show()
 
 #testing the full fft and graphing LC_functions
-voltage_spatial_fft_graph = LC.complete_spatial_fft_graph (sol.y[:N,:], sol, 1e-3)
+voltage_spatial_fft_surface_graph = LC.complete_spatial_fft_surface_graph (sol.y[:N,:], sol, 1e-3)
+voltage_spatial_fft_bar_graph = LC.complete_spatial_fft_bar_graph (sol.y[:N,:], sol, 1e-3)
+voltage_spatial_fft_heatmap = LC.complete_spatial_fft_heatmap (sol.y[:N,:], sol, 1e-3)
+
+#testing the energy conservation plots
+max_energy_relative_deviation = LC.energy_plots (alpha, beta, v_bias, V_peak, sol)
+print (max_energy_relative_deviation)
