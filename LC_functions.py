@@ -50,7 +50,6 @@ def initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0):
     return int(intervals[0])
 
 
-
 ### we need a function to check that we remained in the initial interval
 ### instead of checking for the condition on each node, we search for the node that is closest to failing the condition and see if it does
 ### the function gives solve_ivp a function that checks when the difference between that closest node and the limit is 0
@@ -142,8 +141,122 @@ def make_time_derivatives (alpha, beta, v_bias, V_peak):
 
     return time_derivatives
 
+def ivp_tol_conv_test (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0, V_max, rtol_min, rtol_max, atol_min, atol_max, resolution_factor):
 
-def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0, V_max):
+    rtol_values_number =  int (round (np.log10(rtol_max / rtol_min)) * resolution_factor)  + 1
+    print (rtol_values_number)
+    rtol_values = np.geomspace (rtol_min, rtol_max, rtol_values_number)
+
+    atol_values_number =  int (round (np.log10(atol_max / atol_min)) * resolution_factor)  + 1
+    print (atol_values_number)
+    atol_values = np.geomspace (atol_min, atol_max, atol_values_number)
+    print (len (atol_values))
+
+    max_energy_rel_errors = np.zeros ((len (rtol_values), len (atol_values)))
+    #print (max_energy_rel_errors)
+
+    for i in range (0, len (rtol_values)):
+        for j in range (0, len (atol_values)):
+           sol = solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0, V_max, rtol_values [i], atol_values [j])
+           energy , relative_error =  total_energy (alpha, beta, v_bias, V_peak, sol.y)
+           max_energy_rel_errors[i,j] = np.max( np.abs(relative_error))
+
+    #Plotting a heatmap of the maximum relative errors of the energy for each atol and rtol value
+
+    fig = plt.figure(figsize=(14, 6))
+
+    gs = fig.add_gridspec(
+        1, 3,
+        width_ratios=[1, 1, 0.05],
+        wspace=0.3
+    )
+
+    axes = [
+        fig.add_subplot(gs[0, 0]),
+        fig.add_subplot(gs[0, 1])
+    ]
+
+    cax = fig.add_subplot(gs[0, 2])
+
+
+    #We want a common color scale for both plots
+    vmin = np.nanmin(max_energy_rel_errors)
+    vmax = np.nanmax(max_energy_rel_errors)
+
+    #linear plot with equally spaced cells, labelled by actual tolerances
+
+    x_indices = np.arange(len(atol_values))
+    y_indices = np.arange(len(rtol_values))
+
+    mesh_linear = axes[0].pcolormesh(
+        x_indices,
+        y_indices,
+        max_energy_rel_errors,
+        shading='nearest',
+        cmap='viridis',
+        vmin=vmin,
+        vmax=vmax
+    )
+
+    axes[0].set_xticks(x_indices)
+    axes[0].set_yticks(y_indices)
+
+    axes[0].set_xticklabels(
+        [f'{value:.0e}' for value in atol_values],
+        rotation=45,
+        ha='right'
+    )
+
+    axes[0].set_yticklabels(
+        [f'{value:.0e}' for value in rtol_values]
+    )
+
+    axes[0].set_xlim(-0.5, len(atol_values) - 0.5)
+    axes[0].set_ylim(-0.5, len(rtol_values) - 0.5)
+
+    axes[0].set_xlabel('atol values')
+    axes[0].set_ylabel('rtol values')
+    axes[0].set_title('Equal-sized cells (indexed axes)')
+
+    #logarithmic scale
+    mesh_log = axes[1].pcolormesh(
+        atol_values,
+        rtol_values,
+        max_energy_rel_errors,
+        shading='nearest',
+        cmap='viridis',
+        vmin=vmin,
+        vmax=vmax
+    )
+
+    axes[1].set_xscale('log')
+    axes[1].set_yscale('log')
+
+    axes[1].set_xlim(atol_values.min(), atol_values.max())
+    axes[1].set_ylim(rtol_values.min(), rtol_values.max())
+
+    axes[1].set_xlabel('atol values')
+    axes[1].set_ylabel('rtol values')
+    axes[1].set_title('Logarithmic scale')
+
+
+    #Colorbar in its own axis
+    fig.colorbar(
+        mesh_log,
+        cax=cax,
+        label='Maximum energy relative error'
+    )
+
+
+    # Display plot
+    plt.show()
+
+
+
+
+
+
+def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0, V_max, rtol, atol):
     #Making sure that the peak voltage is actually obtained:
     if (V_peak < 0):
         raise ValueError ("The peak voltage must be positive (even if we want a hole-like signal)")
@@ -164,7 +277,7 @@ def solution (alpha, beta, v_bias, V_peak, t_start, t_end, t_eval, state_vector0
     #checking the C > 0 condition:
     initial_interval = initial_check (alpha, beta, v_bias, V_peak, V_max, state_vector0) #must make a check that runs during the integration
     interval_check_event = make_interval_check_event (alpha, beta, v_bias, V_peak, V_max, initial_interval)
-    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval,  rtol=1e-8, atol=1e-10, events = interval_check_event)
+    sol = solve_ivp (make_time_derivatives(alpha, beta, v_bias, V_peak), (t_start, t_end), state_vector0, method='DOP853', t_eval=t_eval, rtol = rtol, atol = atol, events = interval_check_event)
 
     if not sol.success:
         raise RuntimeError(sol.message)
