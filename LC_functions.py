@@ -442,6 +442,8 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
 
 
 
+
+
 #A quantity analogous to Total Harmonic Distorsion (THD) will me introduced, for both the voltage and current
 #As the capacitor is the nonlinear element, the more relevant quantity will be the harmonic distorsion of the voltage
 
@@ -452,6 +454,41 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
 
 
 ###Plotting functions
+
+
+def linear_fft_ratios_heatmap (initial_harmonic, sol):
+    voltage_ratios, current_ratios, pair_indices = linear_fft_coefs_ratios (initial_harmonic, sol)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+
+    mesh_v = axes[0].pcolormesh(
+        pair_indices,
+        sol.t,
+        voltage_ratios.T,
+        shading='nearest'
+    )
+
+    axes[0].set_ylabel('Dimensionless time')
+    axes[0].set_xlabel('FFT mode index')
+    axes[0].set_title('Voltage harmonic ratios')
+
+    fig.colorbar(mesh_v, ax=axes[0], label='Voltage fourier coefficients ratios')
+
+
+    mesh_i = axes[1].pcolormesh(
+        pair_indices,
+        sol.t,
+        current_ratios.T,
+        shading='nearest'
+    )
+
+    axes[1].set_ylabel('Dimensionless time')
+    axes[1].set_xlabel('FFT mode index')
+    axes[1].set_title('Current harmonic ratios')
+
+    fig.colorbar(mesh_i, ax=axes[1], label='Current fourier coefficients ratios')
+
+    plt.tight_layout()
+    plt.show()
 
 #function for graphing the system's energy and energy relative deviation time evolution
 def energy_plots (alpha, beta, v_bias, V_peak, sol):
