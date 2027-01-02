@@ -444,6 +444,15 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
 #A quantity analogous to Total Harmonic Distorsion (THD) is introduced, for both the voltage and current
 #As the capacitor is the nonlinear element, the more relevant quantity will be the harmonic distorsion of the voltage
 
+def spatial_harmonic_distorsion (initial_harmonic, sol):
+
+    voltage_ratios, current_ratios, pair_indices = linear_fft_coefs_ratios (initial_harmonic, sol)
+
+    voltage_SHD = np.sqrt (np.sum (voltage_ratios ** 2, axis = 0))
+    current_SHD = np.sqrt (np.sum (current_ratios ** 2, axis = 0))
+
+    return voltage_SHD, current_SHD
+
 
 
 
@@ -451,6 +460,33 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
 
 
 ###Plotting functions
+
+def spatial_harmonic_distorsion_plot (initial_harmonic, sol):
+
+    voltage_SHD, current_SHD = spatial_harmonic_distorsion (initial_harmonic, sol)
+
+    time = sol.t
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+    axes[0].plot(time, voltage_SHD)
+
+    axes[0].set_xlabel('Non-dimensional time')
+    axes[0].set_ylabel('SHD')
+    axes[0].set_title('Voltage spatial harmonic distorsion')
+    axes[0].grid()
+
+
+    axes[1].plot(time, current_SHD)
+
+    axes[1].set_xlabel('Non-dimensional time')
+    axes[1].set_ylabel('SHD')
+    axes[1].set_title('Current spatial harmonic distorsion')
+    axes[1].grid()
+
+    plt.tight_layout()
+    plt.show()
+
 
 
 def linear_fft_ratios_heatmap (initial_harmonic, sol):
