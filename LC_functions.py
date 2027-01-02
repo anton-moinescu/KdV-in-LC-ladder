@@ -441,10 +441,7 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
     return voltage_ratios, current_ratios, pair_indices
 
 
-
-
-
-#A quantity analogous to Total Harmonic Distorsion (THD) will me introduced, for both the voltage and current
+#A quantity analogous to Total Harmonic Distorsion (THD) is introduced, for both the voltage and current
 #As the capacitor is the nonlinear element, the more relevant quantity will be the harmonic distorsion of the voltage
 
 
@@ -457,6 +454,7 @@ def linear_fft_coefs_ratios (initial_harmonic, sol):
 
 
 def linear_fft_ratios_heatmap (initial_harmonic, sol):
+
     voltage_ratios, current_ratios, pair_indices = linear_fft_coefs_ratios (initial_harmonic, sol)
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
@@ -486,6 +484,33 @@ def linear_fft_ratios_heatmap (initial_harmonic, sol):
     axes[1].set_title('Current harmonic ratios')
 
     fig.colorbar(mesh_i, ax=axes[1], label='Current fourier coefficients ratios')
+
+    plt.tight_layout()
+    plt.show()
+
+
+def linear_fft_max_ratios_plot (initial_harmonic, sol):
+
+    voltage_ratios, current_ratios, pair_indices = linear_fft_coefs_ratios (initial_harmonic, sol)
+    max_voltage_ratios = np.max (voltage_ratios, axis = 1)
+    max_current_ratios = np.max (current_ratios, axis = 1)
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+    axes[0].stem(pair_indices, max_voltage_ratios)
+
+    axes[0].set_xlabel('FFT mode index')
+    axes[0].set_ylabel('Maximum voltage coefficient ratio')
+    axes[0].set_title('Maximum voltage harmonic ratios')
+    axes[0].grid()
+
+
+    axes[1].stem(pair_indices, max_current_ratios)
+
+    axes[1].set_xlabel('FFT mode index m')
+    axes[1].set_ylabel('Maximum current coefficient ratio')
+    axes[1].set_title('Maximum current harmonic ratios')
+    axes[1].grid()
 
     plt.tight_layout()
     plt.show()
